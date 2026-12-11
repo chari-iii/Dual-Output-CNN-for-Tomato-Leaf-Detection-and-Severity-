@@ -1,0 +1,15 @@
+# Virtual environments & caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Dataset & large model checkpoints (>50 MB)
+data/
+models/*.pt
+
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key

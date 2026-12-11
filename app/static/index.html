@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tomato Leaf Disease &amp; Severity Analyzer</title>
+  <style>
+    :root {
+      --bg: #f5f7f4;
+      --card: #ffffff;
+      --border: #dfe5dc;
+      --text: #1c241b;
+      --muted: #5a6658;
+      --accent: #2c7a4b;
+      --accent-soft: #e8f3ec;
+      --warn-bg: #fff6e5;
+      --warn-border: #f0b429;
+      --err-bg: #fdecec;
+      --err-border: #d64545;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 920px;
+      margin: 32px auto;
+      padding: 0 20px;
+    }
+    header {
+      margin-bottom: 24px;
+    }
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 1.65rem;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 720px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(20, 35, 20, 0.04);
+    }
+    .dropzone {
+      border: 2px dashed #b9c7b5;
+      border-radius: 12px;
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      background: #fafcf9;
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .dropzone strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 1rem;
+    }
+    .dropzone span {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    input[type="file"] { display: none; }
+    .preview-box {
+      margin-top: 16px;
+      display: none;
+      text-align: center;
+    }
+    .preview-box img {
+      max-width: 100%;
+      max-height: 280px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      object-fit: contain;
+    }
+    .btn {
+      margin-top: 14px;
+      width: 100%;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.96rem;
+      cursor: pointer;
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .banner {
+      display: none;
+      margin-bottom: 16px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+    .banner.warn {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: #6b4500;
+    }
+    .banner.error {
+      background: var(--err-bg);
+      border: 1px solid var(--err-border);
+      color: #7d1919;
+    }
+    .placeholder {
+      color: var(--muted);
+      font-size: 0.94rem;
+      padding: 36px 0;
+      text-align: center;
+    }
+    .result-body { display: none; }
+    .label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .disease-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 6px 0 20px;
+      flex-wrap: wrap;
+    }
+    .disease-name {
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+    .conf-pill {
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+    .sev-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+    .sev-score {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+    .bar-track {
+      width: 100%;
+      height: 16px;
+      background: #e9eee7;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.35s ease, background-color 0.25s ease;
+    }
+    .scale-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+    .caveat {
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Tomato Leaf Disease &amp; Severity Analyzer</h1>
+      <p>Dual-output ResNet-50 predicting disease class and estimated lesion severity (0&ndash;10) from a single leaf image.</p>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload tomato leaf image">
+          <strong>Drop a tomato leaf image here or click to browse</strong>
+          <span>Supports JPG, PNG, or WebP up to 15 MB</span>
+        </div>
+        <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" />
+
+        <div id="previewBox" class="preview-box">
+          <img id="previewImg" alt="Uploaded leaf preview" />
+        </div>
+
+        <button id="analyzeBtn" class="btn" disabled>Analyze Leaf</button>
+      </section>
+
+      <section class="card">
+        <div id="alertBanner" class="banner" role="alert"></div>
+        <div id="placeholder" class="placeholder">Upload a tomato leaf image to see disease prediction and severity score.</div>
+
+        <div id="resultBody" class="result-body">
+          <div class="label">Predicted Disease</div>
+          <div class="disease-row">
+            <div id="diseaseName" class="disease-name">&mdash;</div>
+            <div id="confidencePill" class="conf-pill">&mdash;</div>
+          </div>
+
+          <div class="sev-header">
+            <span class="label">Severity Score (0&ndash;10)</span>
+            <span id="severityScore" class="sev-score">0.00 / 10</span>
+          </div>
+          <div class="bar-track" aria-label="Severity bar">
+            <div id="severityBar" class="bar-fill"></div>
+          </div>
+          <div class="scale-ticks">
+            <span>0 (Healthy)</span>
+            <span>5 (Moderate)</span>
+            <span>10 (Severe)</span>
+          </div>
+
+          <div class="caveat">
+            Note: Severity is trained on HSV non-green leaf area pseudo-labels as a visual proxy, not expert agronomic ground truth.
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const previewBox = document.getElementById("previewBox");
+    const previewImg = document.getElementById("previewImg");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const alertBanner = document.getElementById("alertBanner");
+    const placeholder = document.getElementById("placeholder");
+    const resultBody = document.getElementById("resultBody");
+    const diseaseName = document.getElementById("diseaseName");
+    const confidencePill = document.getElementById("confidencePill");
+    const severityScore = document.getElementById("severityScore");
+    const severityBar = document.getElementById("severityBar");
+
+    let selectedFile = null;
+
+    function showBanner(kind, message) {
+      if (!message) {
+        alertBanner.style.display = "none";
+        alertBanner.textContent = "";
+        return;
+      }
+      alertBanner.className = "banner " + kind;
+      alertBanner.textContent = message;
+      alertBanner.style.display = "block";
+    }
+
+    function setFile(file) {
+      showBanner(null, "");
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        selectedFile = null;
+        previewBox.style.display = "none";
+        analyzeBtn.disabled = true;
+        showBanner("error", "Unsupported file type. Please choose a JPG, PNG, or WebP image.");
+        return;
+      }
+      selectedFile = file;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        previewBox.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+      analyzeBtn.disabled = false;
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
+    fileInput.addEventListener("change", (e) => setFile(e.target.files[0]));
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length > 0) setFile(e.dataTransfer.files[0]);
+    });
+
+    function severityColor(score) {
+      if (score < 2.0) return "#2e8b57";
+      if (score < 5.0) return "#e09112";
+      return "#c93b2b";
+    }
+
+    analyzeBtn.addEventListener("click", async () => {
+      if (!selectedFile) return;
+      analyzeBtn.disabled = true;
+      analyzeBtn.textContent = "Analyzing...";
+      showBanner(null, "");
+
+      try {
+        const formData = new FormData();
+        formData.append("file", selectedFile);
+        const resp = await fetch("/predict", { method: "POST", body: formData });
+        const data = await resp.json();
+
+        if (!resp.ok) {
+          placeholder.style.display = "block";
+          resultBody.style.display = "none";
+          showBanner("error", data.detail || "Prediction failed.");
+          return;
+        }
+
+        placeholder.style.display = "none";
+        resultBody.style.display = "block";
+        diseaseName.textContent = data.disease;
+        confidencePill.textContent = (data.confidence * 100).toFixed(1) + "% confidence";
+        severityScore.textContent = data.severity.toFixed(2) + " / 10";
+        severityBar.style.width = Math.min(100, Math.max(0, data.severity * 10)) + "%";
+        severityBar.style.backgroundColor = severityColor(data.severity);
+
+        if (data.warning) {
+          showBanner("warn", data.warning);
+        }
+      } catch (err) {
+        showBanner("error", "Could not reach prediction API: " + err.message);
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = "Analyze Leaf";
+      }
+    });
+  </script>
+</body>
+</html>
