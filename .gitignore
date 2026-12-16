@@ -4,9 +4,10 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Dataset & large model checkpoints (>50 MB)
+# Dataset, SQLite DB & large model checkpoints (>50 MB)
 data/
 models/*.pt
+*.db
 
 # Environment & secrets
 .env

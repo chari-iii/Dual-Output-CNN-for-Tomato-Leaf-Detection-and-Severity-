@@ -199,6 +199,31 @@
       font-size: 0.82rem;
       color: var(--muted);
     }
+    .history-card {
+      margin-top: 20px;
+    }
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 0.88rem;
+    }
+    .history-table th, .history-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .history-table th {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .history-empty {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 10px;
+    }
   </style>
 </head>
 <body>
@@ -253,6 +278,23 @@
         </div>
       </section>
     </div>
+
+    <section class="card history-card">
+      <div class="label">Recent Predictions (MongoDB)</div>
+      <div id="historyEmpty" class="history-empty">No predictions recorded yet.</div>
+      <table id="historyTable" class="history-table" style="display:none;">
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Disease</th>
+            <th>Confidence</th>
+            <th>Severity</th>
+            <th>Time (UTC)</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </section>
   </div>
 
   <script>
@@ -357,6 +399,7 @@
         if (data.warning) {
           showBanner("warn", data.warning);
         }
+        await loadHistory();
       } catch (err) {
         showBanner("error", "Could not reach prediction API: " + err.message);
       } finally {
@@ -364,6 +407,46 @@
         analyzeBtn.textContent = "Analyze Leaf";
       }
     });
+
+    async function loadHistory() {
+      const emptyEl = document.getElementById("historyEmpty");
+      const tableEl = document.getElementById("historyTable");
+      const bodyEl = document.getElementById("historyBody");
+      try {
+        const resp = await fetch("/predictions?limit=8");
+        if (!resp.ok) return;
+        const payload = await resp.json();
+        const items = payload.items || [];
+        bodyEl.replaceChildren();
+        if (items.length === 0) {
+          emptyEl.style.display = "block";
+          tableEl.style.display = "none";
+          return;
+        }
+        emptyEl.style.display = "none";
+        tableEl.style.display = "table";
+        for (const item of items) {
+          const tr = document.createElement("tr");
+          const cells = [
+            item.filename,
+            item.is_leaf ? item.disease : item.disease + " (non-leaf)",
+            (item.confidence * 100).toFixed(1) + "%",
+            item.severity.toFixed(2) + " / 10",
+            item.created_at.replace("T", " ").replace("+00:00", ""),
+          ];
+          for (const val of cells) {
+            const td = document.createElement("td");
+            td.textContent = val;
+            tr.appendChild(td);
+          }
+          bodyEl.appendChild(tr);
+        }
+      } catch (_err) {
+        // Non-blocking UI history refresh
+      }
+    }
+
+    loadHistory();
   </script>
 </body>
 </html>

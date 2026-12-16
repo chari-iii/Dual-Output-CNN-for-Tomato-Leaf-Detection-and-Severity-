@@ -44,14 +44,22 @@ Outputs `results/confusion_matrix.png`, `results/severity_scatter.png`, `results
 
 ## 5. Phase 4 — Run the Demo Web App (One Command)
 
+Requires the local **MongoDB** service running (`mongodb://127.0.0.1:27017` by default; override with `MONGODB_URI` / `MONGODB_DB`).
+
 ```powershell
+# Optional: seed dataset metadata (18,146 samples) and training runs into MongoDB
+.\.venv\Scripts\python.exe scripts\seed_mongodb.py
+
+# Launch the web app
 .\.venv\Scripts\python.exe -m app.main
 ```
 
 Then open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser.
 
 - Health check: `GET /health`
-- Prediction API: `POST /predict` (`multipart/form-data` field `file`) -> returns `{disease, raw_class, confidence, severity, is_leaf, foliage_fraction, warning}`.
+- Prediction API: `POST /predict` (`multipart/form-data` field `file`) -> logs to MongoDB (`tomato_leaf_db.predictions`) and returns `{prediction_id, disease, raw_class, confidence, severity, is_leaf, foliage_fraction, warning}`.
+- Prediction history: `GET /predictions?limit=20`
+- Database stats: `GET /stats`
 
 ## 6. Run Tests
 

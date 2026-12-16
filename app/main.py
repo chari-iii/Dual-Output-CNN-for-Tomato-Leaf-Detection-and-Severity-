@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 import torch
 import torch.nn.functional as F
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
@@ -21,6 +21,7 @@ from torchvision.transforms import v2
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from app.db import db_ping, get_db_stats, init_db, list_predictions, log_prediction
 from src.model import DualOutputResNet50
 
 MODEL_PATH = Path(os.environ.get("MODEL_PATH", PROJECT_ROOT / "models" / "best_dual_model.pt"))
@@ -52,6 +53,8 @@ def compute_foliage_fraction(image_rgb: np.ndarray) -> float:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    mongo_client, db_name = init_db()
+
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ckpt = torch.load(MODEL_PATH, map_location=device, weights_only=False)
     classes: list[str] = ckpt["classes"]
@@ -63,7 +66,10 @@ async def lifespan(_app: FastAPI):
     STATE["model"] = model
     STATE["classes"] = classes
     STATE["device"] = device
+    STATE["mongo_client"] = mongo_client
+    STATE["db_name"] = db_name
     yield
+    mongo_client.close()
     STATE.clear()
 
 
@@ -78,12 +84,30 @@ async def index() -> FileResponse:
 
 @app.get("/health")
 async def health() -> dict[str, object]:
+    client = STATE.get("mongo_client")
     return {
         "status": "ok",
         "model_loaded": "model" in STATE,
+        "db_backend": "mongodb",
+        "db_connected": db_ping(client),  # type: ignore[arg-type]
+        "db_name": STATE.get("db_name", "uninitialized"),
         "device": str(STATE.get("device", "uninitialized")),
         "num_classes": len(STATE.get("classes", [])),
     }
+
+
+@app.get("/predictions")
+async def predictions(limit: int = Query(default=20, ge=1, le=100)) -> dict[str, object]:
+    client = STATE["mongo_client"]
+    db_name: str = STATE["db_name"]  # type: ignore[assignment]
+    return {"items": list_predictions(client, db_name, limit=limit)}  # type: ignore[arg-type]
+
+
+@app.get("/stats")
+async def stats() -> dict[str, object]:
+    client = STATE["mongo_client"]
+    db_name: str = STATE["db_name"]  # type: ignore[assignment]
+    return get_db_stats(client, db_name)  # type: ignore[arg-type]
 
 
 @app.post("/predict")
@@ -128,13 +152,28 @@ async def predict(file: UploadFile = File(...)) -> dict[str, object]:
             "Treat the prediction with caution."
         )
 
+    disease = format_disease_name(raw_class)
+    foliage_rounded = round(foliage_frac, 4)
+    prediction_id = log_prediction(
+        STATE["mongo_client"],  # type: ignore[arg-type]
+        STATE["db_name"],       # type: ignore[arg-type]
+        filename=file.filename or "upload",
+        disease=disease,
+        raw_class=raw_class,
+        confidence=confidence,
+        severity=severity,
+        is_leaf=is_leaf,
+        foliage_fraction=foliage_rounded,
+    )
+
     return {
-        "disease": format_disease_name(raw_class),
+        "prediction_id": prediction_id,
+        "disease": disease,
         "raw_class": raw_class,
         "confidence": confidence,
         "severity": severity,
         "is_leaf": is_leaf,
-        "foliage_fraction": round(foliage_frac, 4),
+        "foliage_fraction": foliage_rounded,
         "warning": warning,
     }
 

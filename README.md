@@ -92,9 +92,20 @@ See [RUNNING.md](RUNNING.md) for full setup instructions. Quick commands:
 # 3. Evaluate both models & generate figures
 .\.venv\Scripts\python.exe scripts\evaluate.py
 
-# 4. Launch the web demo app (one command -> http://127.0.0.1:8000)
+# 4. (Optional) Seed dataset metadata & training runs into MongoDB
+.\.venv\Scripts\python.exe scripts\seed_mongodb.py
+
+# 5. Launch the web demo app (one command -> http://127.0.0.1:8000)
 .\.venv\Scripts\python.exe -m app.main
 ```
+
+### Database (MongoDB)
+- **Database:** `tomato_leaf_db` (`MONGODB_URI=mongodb://127.0.0.1:27017` by default, handled by [app/db.py](app/db.py))
+- **Collections:**
+  - `predictions` — populated automatically on every `POST /predict` call (`filename`, `disease`, `raw_class`, `confidence`, `severity`, `is_leaf`, `foliage_fraction`, `created_at`) and viewed in the UI or `GET /predictions`.
+  - `dataset_samples` — `18,146` image metadata records (`split`, `class_name`, `severity`, hashes) seeded by [scripts/seed_mongodb.py](scripts/seed_mongodb.py).
+  - `training_runs` — dual-output and baseline evaluation metrics and epoch histories seeded by [scripts/seed_mongodb.py](scripts/seed_mongodb.py).
+- **Health & Stats endpoints:** `GET /health` and `GET /stats`.
 
 ![Demo Screenshot](results/demo_screenshot.png)
 
@@ -104,8 +115,9 @@ See [RUNNING.md](RUNNING.md) for full setup instructions. Quick commands:
 
 ```text
 ├── app/
-│   ├── main.py                # FastAPI server (GET /, GET /health, POST /predict)
-│   └── static/index.html      # Drag-and-drop web UI with 0-10 severity bar
+│   ├── db.py                  # MongoDB persistence (predictions, stats)
+│   ├── main.py                # FastAPI server (GET /, /health, /predictions, /stats, POST /predict)
+│   └── static/index.html      # Drag-and-drop web UI with 0-10 severity bar & history
 ├── data/
 │   ├── <class_name>/*.jpg     # 18,146 deduplicated PlantVillage tomato images
 │   └── metadata.csv           # Stratified 70/15/15 split + severity pseudo-labels
@@ -116,7 +128,8 @@ See [RUNNING.md](RUNNING.md) for full setup instructions. Quick commands:
 ├── scripts/
 │   ├── prepare_data.py        # Phase 1: download, dedup, split, severity plots
 │   ├── train.py               # Phase 2: smoke test & two-stage training
-│   └── evaluate.py            # Phase 3: test metrics, baseline, Grad-CAM, errors
+│   ├── evaluate.py            # Phase 3: test metrics, baseline, Grad-CAM, errors
+│   └── seed_mongodb.py        # Seed dataset_samples & training_runs into MongoDB
 ├── src/
 │   ├── dataset.py             # PyTorch Dataset & DataLoaders
 │   ├── model.py               # DualOutputResNet50 architecture
